@@ -6,7 +6,7 @@ from device.device import Device
 from device.android import Android
 from device.windows import Windows
 from device.linux import Linux
-from utils.utils import deviceauth, prtauth, gettokens
+from utils.utils import deviceauth, prtauth, gettokens, prtenrich
 from utils.logger import Logger
 
 version = '1.2'
@@ -49,6 +49,8 @@ class Pytune:
             if refresh_token is None:
                 password = self.get_password(password)
             prt, session_key = deviceauth(username, password, refresh_token, certpfx, proxy)
+            print(session_key)
+            prt = prtenrich(prt, session_key, driver_path="TODO")
             access_token, refresh_token = prtauth(prt, session_key, '29d9ed98-a469-4536-ade2-f981bc1d605e', 'https://enrollment.manage.microsoft.com/', 'ms-appx-web://Microsoft.AAD.BrokerPlugin/DRS', proxy)
             claims = jwt.decode(access_token, options={"verify_signature":False}, algorithms=['RS256'])
             tenant = claims['upn'].split('@')[1]

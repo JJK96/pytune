@@ -8,6 +8,7 @@ import requests
 import binascii
 from roadtools.roadlib.deviceauth import DeviceAuthentication
 from roadtools.roadlib.auth import Authentication
+from roadtools.roadtx.selenium import SeleniumAuthentication
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.backends import default_backend
 from cryptography.x509 import load_pem_x509_certificate
@@ -93,6 +94,29 @@ def deviceauth(username, password, refresh_token, certpfx, proxy):
         response = device_auth.get_prt_with_refresh_token(refresh_token)
 
     return response['refresh_token'], response['session_key']
+
+def prtenrich(prt, prt_sessionkey, driver_path='./geckodriver'):
+    auth = Authentication()
+    deviceauth = DeviceAuthentication()
+    deviceauth.setprt(prt, prt_sessionkey)
+    auth.set_client_id('29d9ed98-a469-4536-ade2-f981bc1d605e')
+    #TODO auth.set_user_agent(args.user_agent)
+    hint = ''
+    replyurl = "ms-appx-web://Microsoft.AAD.BrokerPlugin/DRS"
+    url = f'https://login.microsoftonline.com/common/oauth2/authorize?response_type=code&client_id=29d9ed98-a469-4536-ade2-f981bc1d605e&redirect_uri=ms-appx-web%3a%2f%2fMicrosoft.AAD.BrokerPlugin%2fDRS&resource=urn%3aaad%3atb%3aupdate%3aprt&add_account=noheadsup&scope=openid{hint}&response_mode=form_post&windows_api_version=2.0&amr_values=ngcmfa'
+
+    selauth = SeleniumAuthentication(auth, deviceauth, replyurl)
+    service = selauth.get_service(driver_path)
+    if not service:
+        return
+    selauth.driver = selauth.get_webdriver(service, intercept=True)
+    tokenreply = selauth.selenium_enrich_prt(url)
+    if tokenreply and tokenreply['refresh_token']:
+        print('Got refresh token. Can be used to request prt with roadtx prt -r <refreshtoken>')
+        print(tokenreply)
+        return tokenreply['refresh_token'] 
+    else:
+        raise Exception('No tokendata found. Something probably went wrong')
 
 def prtauth(prt, session_key, client_id, resource, redirect_uri, proxy):
     device_auth = DeviceAuthentication()
